@@ -10,6 +10,8 @@ This module treats model.pkl as a black box:
 import joblib
 import pandas as pd
 
+from expert_system import classify_by_rules
+
 # Default path to the trained Random Forest model in the repo root.
 MODEL_PATH = "model.pkl"
 
@@ -154,3 +156,55 @@ def models_disagree(rule_incident, model_label):
     rule_class = rule_incident.strip().split()[0].lower()
     model_class = str(model_label).strip().lower()
     return rule_class != model_class
+
+
+def classify_csv_rows(logs_df, model):
+    """Classify every validated CSV row with rules + one batch ML prediction call."""
+    # Convert the 10 log fields to numeric types so rules and model get clean numbers.
+    clean_df = logs_df.copy()
+    for field in LOG_FIELDS:
+        clean_df[field] = pd.to_numeric(clean_df[field])
+
+    # Run ONE vectorised predict_proba call for the whole batch.
+    predictions = predict_batch(model, clean_df)
+
+    result_rows = []
+    for index, (_, row) in enumerate(clean_df.iterrows()):
+        raw_name = row.get("name", "")
+        if pd.isna(raw_name) or str(raw_name).strip() == "":
+            log_name = f"Row {index + 1}"
+        else:
+            log_name = str(raw_name)
+
+        # Build the 10-field dict expected by classify_by_rules.
+        log = {}
+        for field in LOG_FIELDS:
+            log[field] = row[field]
+
+        incident, severity, action, why = classify_by_rules(log)
+        model_label, confidence = predictions[index]
+
+        if model_label is None:
+            model_text = "Rules only"
+            confidence_text = "N/A"
+            disagreement_text = "N/A"
+        else:
+            model_text = model_label
+            confidence_text = f"{confidence:.0%}"
+            if models_disagree(incident, model_label):
+                disagreement_text = "Yes — rule decides"
+            else:
+                disagreement_text = "No"
+
+        result_rows.append({
+            "name": log_name,
+            "incident": incident,
+            "severity": severity,
+            "model_label": model_text,
+            "confidence": confidence_text,
+            "disagreement": disagreement_text,
+            "why": why,
+            "recommended_action": action,
+        })
+
+    return pd.DataFrame(result_rows)

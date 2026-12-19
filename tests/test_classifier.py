@@ -15,6 +15,7 @@ from classifier import (
     DEFAULT_SERVICE,
     MODEL_FEATURE_COLUMNS,
     build_feature_row,
+    classify_csv_rows,
     load_model,
     models_disagree,
     predict_batch,
@@ -120,3 +121,79 @@ def test_missing_model_falls_back_cleanly():
     csv_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "sample_logs.csv")
     df = pd.read_csv(csv_path)
     assert predict_batch(None, df) == [(None, None)] * len(df)
+
+
+def test_classify_csv_rows_sample_logs_and_columns():
+    """classify_csv_rows must classify all 4 sample_logs.csv rows and flag disagreements."""
+    repo_root = os.path.dirname(os.path.dirname(__file__))
+    df = pd.read_csv(os.path.join(repo_root, "sample_logs.csv"))
+    model = load_model(os.path.join(repo_root, "model.pkl"))
+
+    results_df = classify_csv_rows(df, model)
+
+    expected_columns = [
+        "name",
+        "incident",
+        "severity",
+        "model_label",
+        "confidence",
+        "disagreement",
+        "why",
+        "recommended_action",
+    ]
+    assert list(results_df.columns) == expected_columns
+    assert len(results_df) == 4
+    assert results_df.loc[0, "incident"] == "Normal"
+    assert results_df.loc[0, "severity"] == "Low"
+    assert results_df.loc[1, "incident"].startswith("R2L")
+    assert results_df.loc[1, "severity"] == "High"
+    assert results_df.loc[2, "incident"].startswith("DoS")
+    assert results_df.loc[2, "severity"] == "Critical"
+    assert results_df.loc[3, "incident"].startswith("Probe")
+    assert results_df.loc[3, "severity"] == "Medium"
+
+
+def test_classify_csv_rows_rules_only_mode():
+    """classify_csv_rows must work cleanly when model is None."""
+    repo_root = os.path.dirname(os.path.dirname(__file__))
+    df = pd.read_csv(os.path.join(repo_root, "sample_logs.csv"))
+
+    results_df = classify_csv_rows(df, None)
+
+    assert len(results_df) == 4
+    assert list(results_df["model_label"]) == ["Rules only"] * 4
+    assert list(results_df["confidence"]) == ["N/A"] * 4
+    assert list(results_df["disagreement"]) == ["N/A"] * 4
+
+
+def test_classify_csv_rows_flags_disagreement_in_one_batch_call():
+    """classify_csv_rows must call model.predict_proba once and flag both disagreement directions."""
+    repo_root = os.path.dirname(os.path.dirname(__file__))
+    df = pd.read_csv(os.path.join(repo_root, "sample_logs.csv"))
+    calls = []
+
+    def fake_predict_proba(features_df):
+        calls.append(len(features_df))
+        # Row 0 (Normal rule) -> model says DoS (disagree)
+        # Row 1 (R2L rule) -> model says R2L (agree)
+        # Row 2 (DoS rule) -> model says Normal (disagree)
+        # Row 3 (Probe rule) -> model says Probe (agree)
+        return [
+            [0.90, 0.10, 0.00, 0.00],
+            [0.00, 0.05, 0.05, 0.90],
+            [0.05, 0.95, 0.00, 0.00],
+            [0.00, 0.10, 0.90, 0.00],
+        ]
+
+    fake_model = SimpleNamespace(
+        classes_=["DoS", "Normal", "Probe", "R2L"],
+        predict_proba=fake_predict_proba,
+    )
+
+    results_df = classify_csv_rows(df, fake_model)
+
+    assert calls == [4]
+    assert results_df.loc[0, "disagreement"] == "Yes — rule decides"
+    assert results_df.loc[1, "disagreement"] == "No"
+    assert results_df.loc[2, "disagreement"] == "Yes — rule decides"
+    assert results_df.loc[3, "disagreement"] == "No"

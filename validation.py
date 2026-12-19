@@ -16,6 +16,9 @@ import pandas as pd
 # Maximum rows accepted in a single CSV upload.
 MAX_CSV_ROWS = 1000
 
+# Maximum uploaded CSV file size in megabytes.
+MAX_CSV_FILE_MB = 5
+
 # Stop collecting per-row CSV errors after this many so the screen stays readable.
 MAX_ERRORS_TO_SHOW = 10
 
@@ -150,3 +153,36 @@ def validate_csv_dataframe(df, max_rows=MAX_CSV_ROWS):
                 return False, errors
 
     return len(errors) == 0, errors
+
+
+def read_csv_safely(file_obj, max_file_mb=MAX_CSV_FILE_MB):
+    """Read an uploaded CSV file safely and return (DataFrame, error_message)."""
+    # Check file extension when the uploaded object has a filename.
+    filename = getattr(file_obj, "name", None)
+    if isinstance(filename, str) and not filename.lower().endswith(".csv"):
+        return None, "Only .csv files are accepted. Please upload a .csv file."
+
+    # Check file size before parsing so oversized files cannot slow down the app.
+    file_size = getattr(file_obj, "size", None)
+    max_bytes = max_file_mb * 1024 * 1024
+    if isinstance(file_size, int) and file_size > max_bytes:
+        return None, (
+            f"CSV file is larger than {max_file_mb} MB. "
+            "Upload a smaller .csv file."
+        )
+
+    # Rewind file-like objects so pandas reads from the beginning.
+    if hasattr(file_obj, "seek"):
+        file_obj.seek(0)
+
+    try:
+        df = pd.read_csv(file_obj)
+    except pd.errors.EmptyDataError:
+        return None, "CSV file is empty. Add a header row and at least one log row."
+    except (pd.errors.ParserError, UnicodeDecodeError, ValueError, OSError):
+        return None, (
+            "Could not read the CSV file. "
+            "Make sure it is a valid UTF-8 .csv file."
+        )
+
+    return df, None

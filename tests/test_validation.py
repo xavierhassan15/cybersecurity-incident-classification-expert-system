@@ -1,5 +1,6 @@
 """Unit tests for validation.py (single log dict and CSV DataFrame checks)."""
 
+import io
 import os
 import sys
 
@@ -9,7 +10,7 @@ import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from expert_system import DEMO_LOGS
-from validation import MAX_CSV_ROWS, validate_csv_dataframe, validate_log
+from validation import MAX_CSV_ROWS, read_csv_safely, validate_csv_dataframe, validate_log
 
 
 def test_valid_demo_logs_pass_validation():
@@ -124,3 +125,22 @@ def test_csv_bad_cell_reports_row_and_field():
     is_valid, errors = validate_csv_dataframe(df)
     assert is_valid is False
     assert any("Row 2" in err and "count" in err for err in errors)
+
+
+def test_read_csv_safely_rejects_empty_file():
+    """An empty uploaded CSV file must return a plain-English error, not a traceback."""
+    empty_file = io.StringIO("")
+    df, error = read_csv_safely(empty_file)
+    assert df is None
+    assert error is not None
+    assert "empty" in error.lower()
+
+
+def test_read_csv_safely_rejects_non_csv_extension():
+    """A non-.csv filename must be rejected clearly."""
+    fake_file = io.StringIO("a,b\n1,2\n")
+    fake_file.name = "notes.txt"
+    df, error = read_csv_safely(fake_file)
+    assert df is None
+    assert error is not None
+    assert ".csv" in error.lower()
