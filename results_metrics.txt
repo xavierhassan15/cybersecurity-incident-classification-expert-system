@@ -1,0 +1,33 @@
+Dataset used: 40,000 stratified rows from KDDTrain+ (125,973 total)
+Split: 32,000 training rows, 8,000 testing rows
+Accuracy (random 80/20 split): 0.9985
+Training + testing time: 3 seconds
+
+              precision    recall  f1-score   support
+
+         DoS       1.00      1.00      1.00      2917
+      Normal       1.00      1.00      1.00      4277
+       Probe       1.00      1.00      1.00       740
+         R2L       0.98      0.94      0.96        63
+         U2R       1.00      1.00      1.00         3
+
+    accuracy                           1.00      8000
+   macro avg       1.00      0.99      0.99      8000
+weighted avg       1.00      1.00      1.00      8000
+
+Accuracy on separate KDDTest+ file: 0.7267
+(lower because KDDTest+ has new attack types; R2L/U2R are weak - very few examples of them)
+
+              precision    recall  f1-score   support
+
+         DoS       0.92      1.00      0.96      5741
+      Normal       0.65      0.97      0.78      9711
+       Other       0.00      0.00      0.00      3750
+       Probe       0.65      1.00      0.78      1106
+         R2L       1.00      0.05      0.09      2199
+         U2R       0.00      0.00      0.00        37
+
+    accuracy                           0.73     22544
+   macro avg       0.54      0.50      0.44     22544
+weighted avg       0.64      0.73      0.63     22544
+

@@ -1,0 +1,5 @@
+name,duration,src_bytes,dst_bytes,num_failed_logins,logged_in,root_shell,count,srv_count,serror_rate,diff_srv_rate
+Normal office user,0,491,0,0,1,0,2,2,0.0,0.0
+Brute force attack,0,0,0,12,0,0,5,5,0.0,0.0
+DoS flood,0,0,0,0,0,0,250,250,0.9,0.0
+Port scan,0,0,0,0,0,0,30,30,0.0,0.8
