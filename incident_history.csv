@@ -1,0 +1,5 @@
+timestamp,source,name,incident,severity,model_label,confidence,disagreement,recommended_action
+2026-12-20 03:21:09,csv,Port scan,Probe — Port / service scanning,Medium,Normal,47%,Yes — rule decides,Keep watching this IP and block it if scanning continues.
+2026-12-20 03:21:09,csv,DoS flood,DoS — Denial of Service flood,Critical,Normal,51%,Yes — rule decides,Block the source IP and rate-limit new connections.
+2026-12-20 03:21:09,csv,Brute force attack,R2L — Brute Force login attack,High,Normal,62%,Yes — rule decides,Block the source IP and force a password reset.
+2026-12-20 03:21:09,csv,Normal office user,Normal,Low,Normal,88%,No,No action — just keep the log for records.
