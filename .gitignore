@@ -224,3 +224,6 @@ __marimo__/
 
 # Local runtime history database
 history.db
+
+incident_history.csv
+classification_results.csv
