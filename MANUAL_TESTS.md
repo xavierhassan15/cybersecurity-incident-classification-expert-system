@@ -9,7 +9,7 @@ Run through these numbered steps from a clean terminal in the repo root to verif
    .\venv\Scripts\Activate.ps1
    streamlit run app.py
    ```
-   - **Expected:** The browser opens **Intelligent Cybersecurity Incident Classification** with the one-line subtitle and 5 tabs in order: **Dashboard**, **Classify Single Log**, **Upload CSV**, **Live Simulation**, **History**. No error banner or traceback appears.
+   - **Expected:** The browser opens **Intelligent Cybersecurity Incident Classification** with the one-line subtitle and 6 tabs in order: **Dashboard**, **Classify Single Log**, **Upload CSV**, **Live Simulation**, **History**, **Model Evaluation**. No error banner or traceback appears.
 
 ---
 
@@ -135,3 +135,10 @@ Run through these numbered steps from a clean terminal in the repo root to verif
       - Uploading `sample_logs.csv` on **Upload CSV** still classifies all 4 rows with `model_label = Rules only` and `confidence = N/A`.
 20. Stop Streamlit and rename `model.pkl.bak` back to `model.pkl`.
     - **Expected:** Restarting `streamlit run app.py` loads the model normally with no rules-only banner.
+
+---
+
+## 9. Model Evaluation Tab
+
+21. Open the **Model Evaluation** tab.
+    - **Expected:** Shows chosen model **Random Forest** with both accuracy numbers (**99.85%** on the random 80/20 split and **72.67%** on the separate `KDDTest+` file), the explanation of why `KDDTest+` is lower, the 3-model comparison table (**Random Forest**, **Decision Tree**, **Logistic Regression**), and the per-class score tables.
