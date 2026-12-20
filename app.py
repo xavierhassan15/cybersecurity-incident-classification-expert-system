@@ -2,8 +2,8 @@
 
 Run:  streamlit run app.py
 Loads the ML model once, initializes SQLite history safely, and displays
-the 5 dashboard tabs in order: Dashboard, Classify Single Log, Upload CSV,
-Live Simulation, and History.
+the 6 dashboard tabs in order: Dashboard, Classify Single Log, Upload CSV,
+Live Simulation, History, and Model Evaluation.
 """
 
 import streamlit as st
@@ -13,6 +13,7 @@ from history import init_db
 from ui_classify import render_classify_tab
 from ui_csv import render_csv_tab
 from ui_dashboard import render_dashboard_tab
+from ui_evaluation import render_evaluation_tab
 from ui_history import render_history_tab
 from ui_simulation import render_simulation_tab
 
@@ -44,8 +45,15 @@ if loaded_model is None:
         "Add model.pkl in the project folder to enable ML predictions."
     )
 
-tab_home, tab_single, tab_csv, tab_sim, tab_history = st.tabs(
-    ["Dashboard", "Classify Single Log", "Upload CSV", "Live Simulation", "History"]
+tab_home, tab_single, tab_csv, tab_sim, tab_history, tab_eval = st.tabs(
+    [
+        "Dashboard",
+        "Classify Single Log",
+        "Upload CSV",
+        "Live Simulation",
+        "History",
+        "Model Evaluation",
+    ]
 )
 with tab_home:
     render_dashboard_tab()
@@ -57,3 +65,5 @@ with tab_sim:
     render_simulation_tab(loaded_model)
 with tab_history:
     render_history_tab()
+with tab_eval:
+    render_evaluation_tab()
