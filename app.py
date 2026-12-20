@@ -2,13 +2,15 @@
 
 Run:  streamlit run app.py
 Loads the ML model once, initializes SQLite history safely, and displays
-the dashboard tabs defined in ui_tabs.py and ui_simulation.py.
+the 5 dashboard tabs in order: Dashboard, Classify Single Log, Upload CSV,
+Live Simulation, and History.
 """
 
 import streamlit as st
 
 from classifier import load_model
 from history import init_db
+from ui_dashboard import render_dashboard_tab
 from ui_simulation import render_simulation_tab
 from ui_tabs import render_classify_tab, render_csv_tab, render_history_tab
 
@@ -21,9 +23,9 @@ def get_model():
 
 st.set_page_config(page_title="Incident Classifier — Topic 20", layout="centered")
 st.title("Intelligent Cybersecurity Incident Classification")
-st.write(
-    "Paste a network log, try a demo, upload a CSV file, or run a live simulation. "
-    "The model classifies it, the expert system explains it and decides the response."
+st.caption(
+    "SOC-style dashboard pairing a Random Forest model with explainable IF-THEN "
+    "rules that decide severity and recommend an action."
 )
 
 # Make sure the local history database exists; never crash the app if storage fails.
@@ -40,9 +42,11 @@ if loaded_model is None:
         "Add model.pkl in the project folder to enable ML predictions."
     )
 
-tab_single, tab_csv, tab_sim, tab_history = st.tabs(
-    ["Classify Single Log", "Upload CSV", "Live Simulation", "History"]
+tab_home, tab_single, tab_csv, tab_sim, tab_history = st.tabs(
+    ["Dashboard", "Classify Single Log", "Upload CSV", "Live Simulation", "History"]
 )
+with tab_home:
+    render_dashboard_tab()
 with tab_single:
     render_classify_tab(loaded_model)
 with tab_csv:

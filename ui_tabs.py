@@ -19,6 +19,7 @@ from history import (
     export_csv,
     list_records,
 )
+from ui_dashboard import render_severity_badge
 from validation import (
     MAX_CSV_ROWS,
     REQUIRED_CSV_COLUMNS,
@@ -78,6 +79,7 @@ def apply_demo_log():
 
 def render_classify_tab(model, db_path=DEFAULT_DB_PATH):
     """Render the single-log classification form, result view, and history save."""
+    st.subheader("Classify a Network Log")
     init_form_state()
 
     # Demo selectbox refreshes every form field via on_change, even after manual edits.
@@ -86,37 +88,80 @@ def render_classify_tab(model, db_path=DEFAULT_DB_PATH):
         [DEMO_PLACEHOLDER] + list(DEMO_LOGS),
         key="demo_choice",
         on_change=apply_demo_log,
+        help="Pick a preset demo log to fill all 10 fields automatically.",
     )
 
     with st.form("log_form"):
         c1, c2 = st.columns(2)
         with c1:
             failed = st.number_input(
-                "Failed logins", min_value=0, max_value=100, key="form_num_failed_logins"
+                "Failed logins",
+                min_value=0,
+                max_value=100,
+                key="form_num_failed_logins",
+                help="Failed login attempts in this session (10+ triggers Brute Force rule).",
             )
             count = st.number_input(
-                "Connections (count)", min_value=0, max_value=500, key="form_count"
+                "Connections (count)",
+                min_value=0,
+                max_value=500,
+                key="form_count",
+                help="Connections to the same host in the last 2 seconds.",
             )
             serror = st.slider(
-                "Failed-connection rate", min_value=0.0, max_value=1.0, key="form_serror_rate"
+                "Failed-connection rate",
+                min_value=0.0,
+                max_value=1.0,
+                key="form_serror_rate",
+                help="Share of connections with SYN errors (0.0 = none, 1.0 = all failing).",
             )
-            logged_in = st.selectbox("Logged in?", [0, 1], key="form_logged_in")
-            root_shell = st.selectbox("Root shell gained?", [0, 1], key="form_root_shell")
+            logged_in = st.selectbox(
+                "Logged in?",
+                [0, 1],
+                key="form_logged_in",
+                help="1 if login succeeded, 0 if not.",
+            )
+            root_shell = st.selectbox(
+                "Root shell gained?",
+                [0, 1],
+                key="form_root_shell",
+                help="1 if admin/root shell access was gained (Critical U2R rule), 0 otherwise.",
+            )
         with c2:
             duration = st.number_input(
-                "Duration (seconds)", min_value=0, max_value=100000, key="form_duration"
+                "Duration (seconds)",
+                min_value=0,
+                max_value=100000,
+                key="form_duration",
+                help="Length of the connection in seconds.",
             )
             src_bytes = st.number_input(
-                "Bytes sent", min_value=0, max_value=1000000, key="form_src_bytes"
+                "Bytes sent",
+                min_value=0,
+                max_value=1000000,
+                key="form_src_bytes",
+                help="Data bytes sent from source to destination (src_bytes).",
             )
             dst_bytes = st.number_input(
-                "Bytes received", min_value=0, max_value=1000000, key="form_dst_bytes"
+                "Bytes received",
+                min_value=0,
+                max_value=1000000,
+                key="form_dst_bytes",
+                help="Data bytes returned from destination to source (dst_bytes).",
             )
             srv_count = st.number_input(
-                "Same-service connections", min_value=0, max_value=500, key="form_srv_count"
+                "Same-service connections",
+                min_value=0,
+                max_value=500,
+                key="form_srv_count",
+                help="Connections to the same service in the last 2 seconds (srv_count).",
             )
             diff_srv = st.slider(
-                "Different-service rate", min_value=0.0, max_value=1.0, key="form_diff_srv_rate"
+                "Different-service rate",
+                min_value=0.0,
+                max_value=1.0,
+                key="form_diff_srv_rate",
+                help="Share of connections targeting different services (high values indicate scanning).",
             )
         go = st.form_submit_button("Classify this log")
 
@@ -144,8 +189,9 @@ def render_classify_tab(model, db_path=DEFAULT_DB_PATH):
 
     incident, severity, action, why = classify_by_rules(log)
 
-    st.subheader(f"Incident: {incident}")
-    st.write(f"**Severity:** {severity}")
+    st.subheader("Classification Result")
+    st.write(f"**Incident:** {incident}")
+    render_severity_badge(severity)
     st.write(f"**Why:** {why}")
     st.write(f"**Recommended action:** {action}")
 
@@ -190,6 +236,7 @@ def render_classify_tab(model, db_path=DEFAULT_DB_PATH):
 
 def render_csv_tab(model, db_path=DEFAULT_DB_PATH):
     """Render the CSV upload, batch classification summary, table, export, and history save."""
+    st.subheader("Batch CSV Upload")
     st.write(
         f"Upload a `.csv` file (up to {MAX_CSV_ROWS:,} rows) to classify multiple logs at once."
     )
@@ -273,6 +320,7 @@ def render_csv_tab(model, db_path=DEFAULT_DB_PATH):
 
 def render_history_tab(db_path=DEFAULT_DB_PATH):
     """Render saved SQLite history (newest first), CSV download, and confirmed clear."""
+    st.subheader("Incident History")
     try:
         total_count = count_records(db_path=db_path)
         records = list_records(limit=HISTORY_DISPLAY_LIMIT, db_path=db_path)

@@ -14,6 +14,7 @@ from simulation import (
     build_simulation_record,
     has_reached_cap,
 )
+from ui_dashboard import render_severity_badge
 
 # Number of newest simulated events shown in the compact recent-events table.
 RECENT_RESULTS_LIMIT = 10
@@ -45,9 +46,10 @@ def init_simulation_state():
 
 def _render_latest_result(latest):
     """Display the most recent simulated event prominently."""
-    st.subheader(f"Latest Event: {latest['incident']}")
+    st.subheader("Latest Simulated Event")
+    st.write(f"**Incident:** {latest['incident']}")
+    render_severity_badge(latest["severity"])
     st.write(f"**Time:** {latest['timestamp']}  |  **Log:** {latest['name']}")
-    st.write(f"**Severity:** {latest['severity']}")
 
     if latest["model_label"] == "Rules only":
         st.write("**Model says:** Rules only (model.pkl not loaded)")
@@ -130,6 +132,7 @@ def _run_live_simulation_tick(model, db_path):
 
 def render_simulation_tab(model, db_path=DEFAULT_DB_PATH):
     """Render the Live Simulation tab with Start/Stop controls and live stream."""
+    st.subheader("Live Traffic Simulation")
     init_simulation_state()
 
     st.write(
