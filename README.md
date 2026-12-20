@@ -63,7 +63,7 @@ Two engines work together on every log:
 | `model.pkl` | Trained Random Forest pipeline (8.27 MB, 40,000-row stratified sample) |
 | `results_metrics.txt` | Measured classification metrics and 3-model comparison from the 40,000-row run |
 | `sample_logs.csv` | 4 starter CSV log rows matching the required 11-column upload format |
-| `requirements.txt` | Python dependencies (`pandas`, `scikit-learn`, `streamlit`, `joblib`, `pytest`) |
+| `requirements.txt` | Python dependencies (`pandas`, `scikit-learn==1.9.1`, `streamlit`, `joblib`, `pytest`) |
 | `tests/` | `pytest` unit test suite (`test_expert_system.py`, `test_validation.py`, `test_classifier.py`, `test_history.py`, `test_simulation.py`, `test_dashboard.py`, `test_evaluation.py`) |
 | `MANUAL_TESTS.md` | Step-by-step manual QA script with expected results |
 | `PROJECT_CONTEXT.md` | Single source of truth for scope, interfaces, NFRs, and team division |
@@ -74,7 +74,7 @@ Two engines work together on every log:
 
 ## How to Run
 
-Requires **Python 3.13** (Windows, CPU only — no GPU or API keys needed).
+Requires **Python 3.13** (Windows, CPU only — no GPU or API keys needed). `requirements.txt` pins `scikit-learn==1.9.1` to match the Google Colab environment that trained `model.pkl` (newer versions such as `1.10.0` cannot load the saved pickle).
 
 ```powershell
 # 1. Create and activate a virtual environment
@@ -114,7 +114,7 @@ Measured from `train_model.py` on **20 Dec 2026** (saved in `results_metrics.txt
 | --- | --- | --- |
 | **Random Forest (chosen)** | **99.85%** | **72.67%** |
 | Decision Tree | 99.62% | 72.24% |
-| Logistic Regression | 98.65% | 71.07% |
+| Logistic Regression | 98.65% | 71.06% |
 
 Both accuracy numbers are always reported together. The gap between the in-distribution split and `KDDTest+` is expected on NSL-KDD. The weakest classes are **R2L** and **U2R** because very few examples exist in the 40,000-row sample (only 316 R2L and 17 U2R rows). These are offline benchmark results on NSL-KDD, not live production network claims.
 

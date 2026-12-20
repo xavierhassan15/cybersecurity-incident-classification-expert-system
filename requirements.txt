@@ -1,5 +1,6 @@
 pandas
-scikit-learn
+# Pinned to match the scikit-learn version used in Google Colab to train model.pkl
+scikit-learn==1.9.1
 streamlit
 joblib
 pytest
