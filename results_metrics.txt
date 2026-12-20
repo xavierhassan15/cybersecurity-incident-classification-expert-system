@@ -1,7 +1,7 @@
 Dataset used: 40,000 stratified rows from KDDTrain+ (125,973 total)
 Split: 32,000 training rows, 8,000 testing rows
 Accuracy (random 80/20 split): 0.9985
-Training + testing time: 3 seconds
+Training + testing time: 2 seconds
 
               precision    recall  f1-score   support
 
@@ -31,3 +31,9 @@ Accuracy on separate KDDTest+ file: 0.7267
    macro avg       0.54      0.50      0.44     22544
 weighted avg       0.64      0.73      0.63     22544
 
+
+Model comparison (same 40,000-row split, same two tests):
+Model,Accuracy 80/20 split,Accuracy KDDTest+
+Random Forest,0.9985,0.7267
+Decision Tree,0.9962,0.7224
+Logistic Regression,0.9865,0.7107

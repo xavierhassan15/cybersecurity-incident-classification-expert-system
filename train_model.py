@@ -1,4 +1,4 @@
-"""Train the Topic 20 model — one Random Forest on NSL-KDD.
+"""Train the Topic 20 model — Random Forest on NSL-KDD, compared with 2 other models.
 
 Teacher requirements followed here:
 - Dataset used: 40,000 rows (requirement: 30,000 to 40,000 rows).
@@ -8,8 +8,8 @@ Teacher requirements followed here:
   explain and modify any line if sir asks.
 
 Run once:  python train_model.py
-It prints both accuracy numbers and saves model.pkl and
-results_metrics.txt in this folder.
+It prints both accuracy numbers, compares 3 models, and saves model.pkl
+(Random Forest) and results_metrics.txt in this folder.
 """
 import os
 import time
@@ -18,10 +18,12 @@ import joblib
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, classification_report
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.tree import DecisionTreeClassifier
 
 # How many rows of the dataset we use. Teacher requirement is
 # 30,000 to 40,000 rows, so we use 40,000.
@@ -69,6 +71,48 @@ def to_class(label):
     return "Other"                 # unknown attacks (mainly in test file)
 
 
+def make_encoder():
+    """Build a fresh encoder that turns the 3 text columns into numbers."""
+    categorical = ["protocol_type", "service", "flag"]
+    # remainder="passthrough" keeps all other columns as they are.
+    return ColumnTransformer(
+        [("cat", OneHotEncoder(handle_unknown="ignore"), categorical)],
+        remainder="passthrough")
+
+
+def compare_models(X_train, y_train, X_test, y_test, X_real, y_real):
+    """Train 3 models on the SAME split and return lines for the results file.
+
+    Every model gets the same training rows and the same two tests:
+    the hidden 20% split and the separate KDDTest+ file.
+    """
+    # Logistic Regression needs numbers on a similar scale, so only it
+    # gets a StandardScaler. The two tree models do not need scaling.
+    candidates = [
+        ("Random Forest", Pipeline([
+            ("encode", make_encoder()),
+            ("model", RandomForestClassifier(
+                n_estimators=100, random_state=42, n_jobs=-1))])),
+        ("Decision Tree", Pipeline([
+            ("encode", make_encoder()),
+            ("model", DecisionTreeClassifier(random_state=42))])),
+        ("Logistic Regression", Pipeline([
+            ("encode", make_encoder()),
+            ("scale", StandardScaler(with_mean=False)),
+            ("model", LogisticRegression(max_iter=1000))])),
+    ]
+
+    lines = ["Model comparison (same 40,000-row split, same two tests):",
+             "Model,Accuracy 80/20 split,Accuracy KDDTest+"]
+    for name, candidate in candidates:
+        candidate.fit(X_train, y_train)
+        split_accuracy = accuracy_score(y_test, candidate.predict(X_test))
+        real_accuracy = accuracy_score(y_real, candidate.predict(X_real))
+        print(f"{name}: split {split_accuracy:.4f}, KDDTest+ {real_accuracy:.4f}")
+        lines.append(f"{name},{split_accuracy:.4f},{real_accuracy:.4f}")
+    return lines
+
+
 def main():
     start = time.time()            # remember start time for the report
 
@@ -100,12 +144,8 @@ def main():
     print(f"\nTraining rows: {len(X_train):,}  Testing rows: {len(X_test):,}")
 
     # Step 6: build the model.
-    # 3 columns contain text, so OneHotEncoder turns them into numbers.
-    # remainder="passthrough" keeps all other columns as they are.
-    categorical = ["protocol_type", "service", "flag"]
-    encoder = ColumnTransformer(
-        [("cat", OneHotEncoder(handle_unknown="ignore"), categorical)],
-        remainder="passthrough")
+    # make_encoder() turns the 3 text columns into numbers.
+    encoder = make_encoder()
 
     # Random Forest = 100 decision trees voting together.
     # To modify: change n_estimators (number of trees) here.
@@ -160,7 +200,13 @@ def main():
                   "",
                   test_report]
 
-    # Step 11: write the results file.
+        # Step 11: compare Random Forest with Decision Tree and
+        # Logistic Regression, then add the table to the results file.
+        print("\nComparing 3 models ...")
+        lines += ["", *compare_models(X_train, y_train, X_test, y_test,
+                                      X_real, y_real)]
+
+    # Step 12: write the results file.
     with open("results_metrics.txt", "w") as f:
         f.write("\n".join(lines) + "\n")
     print("Saved: model.pkl and results_metrics.txt")
