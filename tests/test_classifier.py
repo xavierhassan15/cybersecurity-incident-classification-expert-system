@@ -197,3 +197,16 @@ def test_classify_csv_rows_flags_disagreement_in_one_batch_call():
     assert results_df.loc[1, "disagreement"] == "No"
     assert results_df.loc[2, "disagreement"] == "Yes — rule decides"
     assert results_df.loc[3, "disagreement"] == "No"
+
+
+def test_corrupt_and_invalid_model_files_return_none(tmp_path):
+    """A corrupt file or a pickle without predict_proba/classes_ must return None."""
+    import joblib
+
+    corrupt_path = tmp_path / "corrupt.pkl"
+    corrupt_path.write_text("not a real pickle file", encoding="utf-8")
+    assert load_model(str(corrupt_path)) is None
+
+    wrong_obj_path = tmp_path / "wrong_object.pkl"
+    joblib.dump({"not": "a model"}, str(wrong_obj_path))
+    assert load_model(str(wrong_obj_path)) is None

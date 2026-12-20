@@ -20,6 +20,12 @@ DEFAULT_DB_PATH = "history.db"
 # Default number of newest rows returned when listing history.
 DEFAULT_HISTORY_LIMIT = 100
 
+# SQLite busy timeout so brief concurrent reads/writes do not fail with lock errors.
+SQLITE_TIMEOUT_SECONDS = 5.0
+
+# Fixed severity order used by dashboard summary counts.
+SEVERITY_LEVELS = ["Critical", "High", "Medium", "Low"]
+
 # Exact column order stored in SQLite and exported to CSV.
 HISTORY_COLUMNS = [
     "timestamp",
@@ -35,8 +41,8 @@ HISTORY_COLUMNS = [
 
 
 def _connect(db_path):
-    """Open a SQLite connection to db_path."""
-    return sqlite3.connect(db_path)
+    """Open a SQLite connection to db_path with a short busy timeout."""
+    return sqlite3.connect(db_path, timeout=SQLITE_TIMEOUT_SECONDS)
 
 
 def _record_to_tuple(record):
@@ -211,3 +217,42 @@ def export_csv(limit=None, db_path=DEFAULT_DB_PATH):
     for record in records:
         writer.writerow(record)
     return buffer.getvalue()
+
+
+def get_summary_stats(recent_limit=5, db_path=DEFAULT_DB_PATH):
+    """Compute dashboard totals via SQL aggregation and fetch only the newest rows."""
+    init_db(db_path)
+    severity_counts = {level: 0 for level in SEVERITY_LEVELS}
+    incident_counts = {}
+
+    conn = _connect(db_path)
+    try:
+        total = int(conn.execute("SELECT COUNT(*) FROM incidents").fetchone()[0])
+        disagreements = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM incidents WHERE disagreement = ?",
+                ("Yes — rule decides",),
+            ).fetchone()[0]
+        )
+
+        for severity, count in conn.execute(
+            "SELECT severity, COUNT(*) FROM incidents GROUP BY severity"
+        ).fetchall():
+            if severity in severity_counts:
+                severity_counts[severity] = int(count)
+
+        for incident, count in conn.execute(
+            "SELECT incident, COUNT(*) FROM incidents GROUP BY incident"
+        ).fetchall():
+            incident_counts[str(incident)] = int(count)
+    finally:
+        conn.close()
+
+    recent = list_records(limit=recent_limit, db_path=db_path)
+    return {
+        "total": total,
+        "severity_counts": severity_counts,
+        "incident_counts": incident_counts,
+        "disagreement_count": disagreements,
+        "recent": recent,
+    }

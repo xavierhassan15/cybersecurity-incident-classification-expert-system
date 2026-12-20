@@ -144,3 +144,18 @@ def test_read_csv_safely_rejects_non_csv_extension():
     assert df is None
     assert error is not None
     assert ".csv" in error.lower()
+
+
+def test_read_csv_safely_stops_reading_past_max_rows():
+    """read_csv_safely must stop at max_rows + 1 so huge CSVs do not fill memory."""
+    header = "name,duration,src_bytes,dst_bytes,num_failed_logins,logged_in,root_shell,count,srv_count,serror_rate,diff_srv_rate\n"
+    row = "Log,0,0,0,0,0,0,1,1,0.0,0.0\n"
+    big_csv = io.StringIO(header + row * 25)
+
+    df, error = read_csv_safely(big_csv, max_rows=5)
+    assert error is None
+    assert len(df) == 6
+
+    is_valid, errors = validate_csv_dataframe(df, max_rows=5)
+    assert is_valid is False
+    assert any("5" in err for err in errors)

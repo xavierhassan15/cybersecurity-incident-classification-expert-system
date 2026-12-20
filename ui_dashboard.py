@@ -8,7 +8,7 @@ st.dataframe) with zero custom CSS.
 import pandas as pd
 import streamlit as st
 
-from history import DEFAULT_DB_PATH, list_records
+from history import DEFAULT_DB_PATH, get_summary_stats
 
 # Number of latest incidents displayed on the Dashboard home tab.
 RECENT_INCIDENTS_LIMIT = 5
@@ -42,34 +42,8 @@ def render_severity_badge(severity):
 
 
 def summarize_history(db_path=DEFAULT_DB_PATH, recent_limit=RECENT_INCIDENTS_LIMIT):
-    """Aggregate real counts from SQLite history for the Dashboard home tab."""
-    records = list_records(limit=None, db_path=db_path)
-
-    severity_counts = {}
-    for level in SEVERITY_ORDER:
-        severity_counts[level] = 0
-
-    incident_counts = {}
-    disagreement_count = 0
-
-    for record in records:
-        severity = record.get("severity", "")
-        if severity in severity_counts:
-            severity_counts[severity] += 1
-
-        incident = record.get("incident", "Unknown")
-        incident_counts[incident] = incident_counts.get(incident, 0) + 1
-
-        if record.get("disagreement") == "Yes — rule decides":
-            disagreement_count += 1
-
-    return {
-        "total": len(records),
-        "severity_counts": severity_counts,
-        "incident_counts": incident_counts,
-        "disagreement_count": disagreement_count,
-        "recent": records[:recent_limit],
-    }
+    """Return SQL-aggregated dashboard totals plus the newest records only."""
+    return get_summary_stats(recent_limit=recent_limit, db_path=db_path)
 
 
 def render_dashboard_tab(db_path=DEFAULT_DB_PATH):

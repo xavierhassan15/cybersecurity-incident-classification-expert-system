@@ -10,9 +10,11 @@ import streamlit as st
 
 from classifier import load_model
 from history import init_db
+from ui_classify import render_classify_tab
+from ui_csv import render_csv_tab
 from ui_dashboard import render_dashboard_tab
+from ui_history import render_history_tab
 from ui_simulation import render_simulation_tab
-from ui_tabs import render_classify_tab, render_csv_tab, render_history_tab
 
 
 @st.cache_resource

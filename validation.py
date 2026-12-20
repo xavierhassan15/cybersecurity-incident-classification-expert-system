@@ -126,7 +126,7 @@ def validate_csv_dataframe(df, max_rows=MAX_CSV_ROWS):
     # Enforce the row cap before inspecting every row.
     if len(df) > max_rows:
         return False, [
-            f"CSV has {len(df)} rows, which exceeds the limit of {max_rows} rows. "
+            f"CSV has more than {max_rows} rows (limit is {max_rows}). "
             "Upload a smaller file."
         ]
 
@@ -155,7 +155,7 @@ def validate_csv_dataframe(df, max_rows=MAX_CSV_ROWS):
     return len(errors) == 0, errors
 
 
-def read_csv_safely(file_obj, max_file_mb=MAX_CSV_FILE_MB):
+def read_csv_safely(file_obj, max_file_mb=MAX_CSV_FILE_MB, max_rows=MAX_CSV_ROWS):
     """Read an uploaded CSV file safely and return (DataFrame, error_message)."""
     # Check file extension when the uploaded object has a filename.
     filename = getattr(file_obj, "name", None)
@@ -176,7 +176,8 @@ def read_csv_safely(file_obj, max_file_mb=MAX_CSV_FILE_MB):
         file_obj.seek(0)
 
     try:
-        df = pd.read_csv(file_obj)
+        # Stop reading at max_rows + 1 so huge CSVs never exhaust memory.
+        df = pd.read_csv(file_obj, nrows=max_rows + 1)
     except pd.errors.EmptyDataError:
         return None, "CSV file is empty. Add a header row and at least one log row."
     except (pd.errors.ParserError, UnicodeDecodeError, ValueError, OSError):

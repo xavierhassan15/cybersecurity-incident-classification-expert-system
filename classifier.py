@@ -54,12 +54,18 @@ MODEL_FEATURE_COLUMNS = [
 
 
 def load_model(model_path=MODEL_PATH):
-    """Load and return the trained model, or None if missing/unreadable."""
+    """Load and return the trained model, or None if missing/unreadable/invalid."""
     try:
-        return joblib.load(model_path)
+        model = joblib.load(model_path)
     except Exception:
         # Missing or corrupt model.pkl keeps the app working in rules-only mode.
         return None
+
+    # Confirm the loaded object supports the expected scikit-learn interface.
+    if not hasattr(model, "predict_proba") or not hasattr(model, "classes_"):
+        return None
+
+    return model
 
 
 def build_feature_row(log):
@@ -122,10 +128,13 @@ def predict_one(model, log):
     if model is None:
         return None, None
 
-    row = build_feature_row(log)
-    features_df = pd.DataFrame([row])
-    probabilities = model.predict_proba(features_df)[0]
-    return _top_prediction(model.classes_, probabilities)
+    try:
+        row = build_feature_row(log)
+        features_df = pd.DataFrame([row])
+        probabilities = model.predict_proba(features_df)[0]
+        return _top_prediction(model.classes_, probabilities)
+    except Exception:
+        return None, None
 
 
 def predict_batch(model, logs_df):
@@ -137,8 +146,11 @@ def predict_batch(model, logs_df):
         return [(None, None)] * len(logs_df)
 
     # Vectorised batch prediction: one model call for all rows.
-    features_df = build_feature_dataframe(logs_df)
-    all_probabilities = model.predict_proba(features_df)
+    try:
+        features_df = build_feature_dataframe(logs_df)
+        all_probabilities = model.predict_proba(features_df)
+    except Exception:
+        return [(None, None)] * len(logs_df)
 
     results = []
     for row_probabilities in all_probabilities:

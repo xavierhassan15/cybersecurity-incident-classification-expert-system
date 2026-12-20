@@ -15,6 +15,7 @@ from history import (
     clear_history,
     count_records,
     export_csv,
+    get_summary_stats,
     init_db,
     list_records,
 )
@@ -119,3 +120,26 @@ def test_export_csv_includes_header_and_newest_first_rows(tmp_path):
     assert len(parsed_rows) == 2
     assert [row["name"] for row in parsed_rows] == ["Newer entry", "Older entry"]
     assert list(parsed_rows[0].keys()) == HISTORY_COLUMNS
+
+
+def test_get_summary_stats_uses_sql_counts_and_limits_recent(tmp_path):
+    """get_summary_stats must return exact totals and cap recent rows to recent_limit."""
+    db_path = str(tmp_path / "summary.db")
+    init_db(db_path)
+
+    for i in range(4):
+        rec = _sample_record(
+            f"Event {i + 1}",
+            incident="DoS — Denial of Service flood" if i % 2 == 0 else "Normal",
+            severity="Critical" if i % 2 == 0 else "Low",
+        )
+        rec["disagreement"] = "Yes — rule decides" if i % 2 == 0 else "No"
+        add_record(rec, db_path=db_path)
+
+    stats = get_summary_stats(recent_limit=2, db_path=db_path)
+    assert stats["total"] == 4
+    assert stats["disagreement_count"] == 2
+    assert stats["severity_counts"] == {"Critical": 2, "High": 0, "Medium": 0, "Low": 2}
+    assert stats["incident_counts"]["DoS — Denial of Service flood"] == 2
+    assert stats["incident_counts"]["Normal"] == 2
+    assert [r["name"] for r in stats["recent"]] == ["Event 4", "Event 3"]
