@@ -14,8 +14,9 @@
      dataset. It predicts the incident type with a confidence percentage.
   2. **Expert system** — plain IF-THEN rules in `expert_system.py`. It
      decides severity, explains WHY, and recommends an action.
-- If model and rules disagree, the app shows both, the **rule decides the
-  action**, and the disagreement is shown to the user. Never hide it.
+- If model and rules disagree (in either direction), the app shows both,
+  the **rule decides the action**, and the disagreement is shown to the
+  user. Never hide it.
 - The app only *recommends* actions (e.g. "block the IP"). It does not
   execute them. Do not add real firewall/network actions.
 
@@ -39,7 +40,7 @@
    no classes/decorators/metaprogramming unless truly needed, no
    clever one-liners, thresholds and settings as named constants at
    the top of the file where practical (e.g. `ROWS_TO_USE = 40000`),
-   and every chunk ends with one small modification Xavier can practise
+   and every Phase ends with one small modification Xavier can practise
    (change a threshold, a severity, a row count) and then revert.
    If a design choice makes code harder to explain, choose the simpler
    one and say why.
@@ -54,72 +55,98 @@
 **Antigravity is helping Xavier with HIS part only.**
 
 - Do NOT rewrite model training, preprocessing, or model evaluation.
-- Do NOT edit `train_model.py` or anything in `data/`.
+- Do NOT edit `train_model.py`, `train_model_colab.ipynb`, or anything in `data/`.
 - The trained model arrives as `model.pkl`. Treat it as a black box with
   the interface in section 5. If the interface seems wrong, stop and report
   it — do not "fix" the training side.
 
-## 3. Current state (starter — already working, do not rebuild from zero)
+## 3. Current state (Phases 1–6 built and tested; Phase 7 final QA/docs)
 
-Files that already exist and work:
+Built and tested files on Xavier's side:
 
 - `expert_system.py` — 6 IF-THEN rules.
   `classify_by_rules(log)` returns `(incident, severity, action, why)`.
   `DEMO_LOGS` holds 4 demo logs: Normal office user, Brute force attack,
   DoS flood, Port scan. Running `python expert_system.py` prints all 4.
-- `app.py` — Streamlit dashboard (single page): demo selectbox, manual
-  form (10 fields), classify button, rule result, model prediction with
-  confidence, disagreement message. If `model.pkl` is missing it still
-  works rules-only and says so. Keep that behaviour.
-- `model.pkl` — trained Random Forest (about 12 MB). Already trained.
-- `train_model.py` — Gull's side. Do not edit.
+- `classifier.py` — Safe `model.pkl` loading (verifies `predict_proba`
+  and `classes_`, returns `None` if missing/corrupt), 41-feature row and
+  DataFrame building, single and one-call batch `predict_proba`,
+  bidirectional disagreement check, and CSV batch classification.
+- `validation.py` — Single-log and CSV validation (required columns,
+  numeric types, ranges, binary 0/1 flags, 5 MB file limit, 1,000-row
+  cap with early-stopped `nrows=max_rows + 1` reading).
+- `history.py` — Standard-library `sqlite3` history (`history.db`,
+  ignored in `.gitignore`): `init_db`, `add_record`, `add_records`,
+  `list_records` (newest first with `LIMIT`), `count_records`,
+  `get_summary_stats` (SQL aggregation), `clear_history`, `export_csv`.
+- `simulation.py` — Pure live-simulation logic cycling `DEMO_LOGS` in
+  order (`SIMULATION_INTERVAL_SECONDS = 3`, `MAX_SIMULATION_ENTRIES = 50`).
+- `app.py` + per-tab UI modules (`ui_dashboard.py`, `ui_classify.py`,
+  `ui_csv.py`, `ui_simulation.py`, `ui_history.py`) — 5-tab Streamlit
+  dashboard (Dashboard, Classify Single Log, Upload CSV, Live Simulation,
+  History) with cached single model load (`@st.cache_resource`),
+  rules-only fallback, colour + text severity badges, immediate Dashboard
+  refresh on form/CSV save, and non-blocking `@st.fragment` simulation.
+- `tests/` — 43 passing `pytest` unit tests across `test_expert_system.py`,
+  `test_validation.py`, `test_classifier.py`, `test_history.py`,
+  `test_simulation.py`, and `test_dashboard.py`.
+- `MANUAL_TESTS.md` — Step-by-step manual QA checklist.
+- `requirements.txt` — `pandas`, `scikit-learn`, `streamlit`, `joblib`, `pytest`.
+
+Shared / Gull's files:
+
+- `model.pkl` — trained Random Forest (about 8.3 MB, 40,000-row sample).
+- `train_model.py` and `train_model_colab.ipynb` — Gull's side. Do not edit.
 - `sample_logs.csv` — 4 example rows, columns in section 5.
 - `results_metrics.txt` — measured results (section 8).
-- `requirements.txt` — pandas, scikit-learn, streamlit, joblib.
 
-**Not built yet** (this is the work, in small chunks):
-CSV upload, live simulation, history, dashboard home page, export,
-tests, final polish. Until a feature is built AND tested, never describe
-it as done — not in code comments, not in the README.
+**Planned (not built yet — Gull's side):**
+Model comparison and Model Evaluation module/results. Until a feature is
+built AND tested, never describe it as done — not in code comments, not
+in the README.
 
-## 4. Target architecture (small, explainable modules)
+## 4. Architecture (small, explainable modules)
 
-Build towards this structure, one chunk at a time. Keep it simple enough
-that a student can explain every file in a viva. No frameworks beyond
-Streamlit/pandas/scikit-learn/joblib + Python standard library.
+Keep it simple enough that a student can explain every file in a viva.
+No frameworks beyond Streamlit/pandas/scikit-learn/joblib/pytest + Python
+standard library.
 
 ```
-app.py              Streamlit UI only: pages/tabs, widgets, display.
-                    No business logic here beyond calling the modules.
+app.py              Thin Streamlit entry point: cached model load, DB
+                    init, title/subtitle, and the 5 tabs.
+ui_dashboard.py     Dashboard home tab (SQL-aggregated metrics, bar
+                    chart, 5 newest) + shared severity badge helper.
+ui_classify.py      Classify Single Log tab (demo selector, 10-field
+                    form, session_state result persistence).
+ui_csv.py           Upload CSV tab (cached per-upload batch results,
+                    summary tables, capped table display, CSV download).
+ui_simulation.py    Live Simulation tab (non-blocking 3s fragment,
+                    instant Stop, 50-entry auto-stop).
+ui_history.py       History tab (newest-first capped table, bounded
+                    CSV export, two-step clear confirmation).
 expert_system.py    The 6 rules + DEMO_LOGS. Logic unchanged unless a
-                    chunk explicitly says so.
-classifier.py       Model loading (cached, loaded once), building the
-                    41-feature model row, predict + confidence,
-                    model/rules disagreement check.
-validation.py       Input validation for the form and CSV rows:
-                    required columns, numeric types, allowed ranges,
-                    row limits. Returns clear, user-friendly errors.
-history.py          SQLite history: init, add record, list newest
-                    first, clear, export to CSV. DB file: history.db
-                    (add it to .gitignore — it is runtime data).
-simulation.py       Live-simulation logic as pure functions (which demo
-                    log is next, building a result record). No Streamlit
-                    calls inside, so it stays testable.
-tests/              pytest tests for rules, validation, classifier
-                    feature-row building, history. Fast, CPU-only.
-requirements.txt    Only real dependencies. Add pytest only if tests
-                    are added, and say so.
-README.md           Updated only in the final chunk, describing only
-                    what is built and tested.
+                    Phase explicitly says so.
+classifier.py       Safe model loading, 41-feature row/DataFrame builder,
+                    single & batch predict, bidirectional disagreement.
+validation.py       Input validation for form and CSV files (columns,
+                    types, ranges, file size and 1,000-row limits).
+history.py          SQLite history + SQL dashboard summary aggregation.
+                    DB file: history.db (ignored in .gitignore).
+simulation.py       Pure live-simulation logic (cycling DEMO_LOGS,
+                    building records, enforcing 50-entry cap).
+tests/              43 fast CPU-only pytest tests across all modules.
+MANUAL_TESTS.md     End-to-end manual QA script with expected results.
+requirements.txt    pandas, scikit-learn, streamlit, joblib, pytest.
+README.md           Describes only what is built and tested.
 ```
 
 Rules for the architecture:
 
 - One responsibility per file. If a file grows past ~250 lines, say so
   and propose a split instead of silently growing it.
-- Pure logic (rules, validation, simulation, feature building) must not
-  import Streamlit. Only `app.py` talks to Streamlit.
-- No global mutable state except Streamlit `session_state` in `app.py`.
+- Pure logic (rules, validation, simulation, feature building, history)
+  must not import Streamlit. Only `app.py` and `ui_*.py` talk to Streamlit.
+- No global mutable state except Streamlit `session_state` in the UI layer.
 - Every public function gets a short docstring in plain English.
 - Plain, readable code over clever code. A student must defend this.
 
@@ -145,32 +172,32 @@ name,duration,src_bytes,dst_bytes,num_failed_logins,logged_in,root_shell,count,s
 ### Model interface
 
 - Load with `joblib.load("model.pkl")`, once, cached
-  (`st.cache_resource` in the UI layer or an equivalent single load).
+  (`st.cache_resource` in `app.py`).
 - The model expects a pandas DataFrame with **41 NSL-KDD feature
-  columns** (the exact list already in `app.py`: duration,
-  protocol_type, service, flag, src_bytes, ... dst_host_rerror_rate).
-  The form/CSV provides 10 of them; the rest are filled with 0 and
-  protocol_type="tcp", service="http", flag="SF", exactly as the
-  current `app.py` does. Preserve this filling logic in `classifier.py`.
+  columns** (`duration`, `protocol_type`, `service`, `flag`, `src_bytes`,
+  ... `dst_host_rerror_rate`). The form/CSV provides 10 of them; the rest
+  are filled with `0` and `protocol_type="tcp"`, `service="http"`,
+  `flag="SF"`, handled in `classifier.py`.
 - Prediction: `model.predict_proba(df)`, label from `model.classes_`,
   confidence = highest probability.
 - For CSV batches, predict the whole DataFrame in ONE `predict_proba`
   call (vectorised), not row by row in a Python loop.
-- Output labels come from the model (e.g. normal, dos, probe, r2l, u2r).
-  Display them as returned; do not invent new attack types.
+- Output labels come directly from `model.classes_` (`Normal`, `DoS`,
+  `Probe`, `R2L`, `U2R`). Display them exactly as returned; do not invent
+  new attack types.
 
 If Gull's final model changes any of this, Xavier will update this file.
 Until then, this contract is frozen.
 
-## 6. Non-functional requirements (build to these, every chunk)
+## 6. Non-functional requirements (build to these, every Phase)
 
 ### Usability
 - A first-time user understands the screen in 10 seconds: clear title,
   one obvious primary action per tab, plain-English labels with units
-  (e.g. "Failed logins", "Duration (seconds)").
+  and help tooltips (e.g. "Failed logins", "Duration (seconds)").
 - Demo logs always available so the app can be shown with zero typing.
-- Every result shows: incident, severity (text, not colour alone),
-  confidence, why, recommended action.
+- Every result shows: incident, severity (colour AND text, never colour
+  alone), confidence, why, recommended action.
 - Empty states are explained ("No history yet — classify a log first"),
   never a blank screen or a raw traceback.
 - Errors tell the user what is wrong and how to fix it
@@ -180,15 +207,17 @@ Until then, this contract is frozen.
 - Model loads ONCE (cached), never on every rerun/click.
 - Single classification feels instant (target: under ~2 seconds on a
   normal student laptop, CPU only, no GPU anywhere).
-- CSV: cap accepted rows (e.g. 1,000) with a clear message above the
-  cap; batch-predict; show summary counts, and limit how many result
-  rows are rendered at once if the table is large.
-- History queries are indexed/limited (newest first, sensible LIMIT),
-  not "load everything every rerun".
+- CSV: cap accepted rows (1,000) and file size (5 MB) with a clear
+  message above the cap; batch-predict in one call; cache per-upload
+  results across reruns; show summary counts and cap rendered table rows
+  at 200.
+- History queries are indexed/limited (newest first, sensible `LIMIT`),
+  and Dashboard metrics use SQL aggregation (`COUNT`/`GROUP BY`), not
+  loading every row into Python on every rerun.
 
 ### Scalability (honest student scale)
 - Stateless UI + small modules, so pages/features can be added without
-  rewriting. SQLite is the right size for this project; note in the
+  rewriting. SQLite is the right size for this project; noted in the
   README that a real SOC would use a server database + queue/SOAR.
 - No hard-coded absolute paths; the app runs from the repo folder on
   Windows with Python 3.13.
@@ -206,8 +235,9 @@ Until then, this contract is frozen.
   render raw HTML from user input (`unsafe_allow_html` with user data
   is forbidden).
 - No secrets in code or repo: no API keys, passwords, or tokens.
-  `.streamlit/secrets.toml`, `venv/`, `__pycache__/`, `history.db`
-  stay in `.gitignore`.
+  `.streamlit/secrets.toml`, `venv/`, `__pycache__/`, `history.db`,
+  `incident_history.csv`, `classification_results.csv`, and `.env` stay
+  in `.gitignore`.
 - The app recommends actions; it must never claim it blocked an IP or
   changed a real system.
 
@@ -216,34 +246,35 @@ Until then, this contract is frozen.
   (existing behaviour, keep it).
 - Bad CSV (missing column, non-numeric cell, empty file) → one clear
   error, app keeps running.
-- Live simulation can always be stopped; it must not freeze the app
-  in an unbreakable loop or flood history with unbounded rows
-  (cap stored simulation entries per session).
+- Live simulation can always be stopped immediately; it must not freeze
+  the app in an unbreakable loop or flood history with unbounded rows
+  (capped at 50 entries per session).
 
 ### Maintainability & accessibility
 - Small modules (section 4), docstrings, consistent naming, no dead
   code, no commented-out blocks left behind.
-- Tests for pure logic (rules, validation, feature row, history) that
-  run in seconds with `pytest`.
-- Severity is always shown as text; colour is decoration, never the
+- Tests for pure logic (rules, validation, feature row, history,
+  simulation, dashboard aggregation) that run in seconds with `pytest`.
+- Severity is always shown as text alongside colour; colour is never the
   only signal. All inputs have labels.
 
-## 7. Working rules for Antigravity (every chunk)
+## 7. Working rules for Antigravity (every Phase)
 
-1. **One chunk per session.** Do only the chunk in the prompt. If you
+1. **One Phase per session.** Do only the Phase in the prompt. If you
    see another improvement, list it at the end — do not do it.
 2. Before editing, state: which files you will touch and why.
-   Touch only those files. Never edit `train_model.py`, `data/`, or
-   the rule logic in `expert_system.py` unless the chunk says so.
-3. Preserve existing behaviour unless the chunk changes it on purpose.
+   Touch only those files. Never edit `train_model.py`,
+   `train_model_colab.ipynb`, `data/`, or the rule logic in
+   `expert_system.py` unless the Phase says so.
+3. Preserve existing behaviour unless the Phase changes it on purpose.
    The 4 demo logs must always classify the same way.
 4. No new dependencies without asking first and justifying them.
-5. After the chunk: run the app/tests, report exactly what you ran and
+5. After the Phase: run the app/tests, report exactly what you ran and
    what the result was. If something fails, say so plainly with the
    error — never claim success you did not observe.
-6. End every chunk with: (a) 3-line summary of what changed,
+6. End every Phase with: (a) 3-line summary of what changed,
    (b) how Xavier can test it himself in under a minute,
-   (c) one viva line he can say about this chunk,
+   (c) one viva line he can say about this Phase,
    (d) one small modification he can practise himself (sir may ask
    for a live code change), naming the exact file and line/value
    to change and how to revert it.
@@ -252,7 +283,7 @@ Until then, this contract is frozen.
 8. Git: you may check `git status`/`git diff` and suggest a commit
    message, but you must NOT commit or push on your own. Xavier
    reviews the diff, runs his check, and commits/pushes himself
-   (one chunk = one commit). Never force-push, never commit
+   (one Phase = one commit). Never force-push, never commit
    `venv/`, `__pycache__/`, `history.db`, `.env`, or any secret,
    and always `git pull` before suggesting a push, because Gull
    pushes to the same repo.
