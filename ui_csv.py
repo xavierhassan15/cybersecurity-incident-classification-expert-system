@@ -22,6 +22,24 @@ MAX_DISPLAY_ROWS = 200
 # Fixed severity order for the CSV summary table.
 SEVERITY_ORDER = ["Critical", "High", "Medium", "Low"]
 
+# Bundled starter CSV file offered via the "Download sample CSV" button.
+SAMPLE_CSV_PATH = "sample_logs.csv"
+
+# Shown once beside ML batch results so users understand why rules take priority.
+MODEL_TRUST_NOTE = (
+    "The form/CSV supplies 10 of the model's 41 features, so the model sees a "
+    "partial picture. The expert-system rule decides the action."
+)
+
+
+def _load_sample_csv_bytes():
+    """Read sample_logs.csv bytes safely, or return None if the file is missing."""
+    try:
+        with open(SAMPLE_CSV_PATH, "rb") as sample_file:
+            return sample_file.read()
+    except OSError:
+        return None
+
 
 def _clear_cached_csv():
     """Clear cached CSV upload results when no file is selected."""
@@ -35,9 +53,20 @@ def render_csv_tab(model, db_path=DEFAULT_DB_PATH):
     """Render the CSV upload, batch classification summary, table, export, and history save."""
     st.subheader("Batch CSV Upload")
     st.write(
-        f"Upload a `.csv` file (up to {MAX_CSV_ROWS:,} rows) to classify multiple logs at once."
+        f"Upload a UTF-8 `.csv` file with a header row (up to {MAX_CSV_ROWS:,} rows) "
+        "to classify multiple logs at once."
     )
-    st.caption("Required columns: " + ", ".join(REQUIRED_CSV_COLUMNS))
+    st.text("Required columns: " + ", ".join(REQUIRED_CSV_COLUMNS))
+
+    # Let first-time users grab the starter CSV template before uploading.
+    sample_bytes = _load_sample_csv_bytes()
+    if sample_bytes is not None:
+        st.download_button(
+            label="Download sample CSV",
+            data=sample_bytes,
+            file_name="sample_logs.csv",
+            mime="text/csv",
+        )
 
     uploaded_file = st.file_uploader("Upload CSV log file", type=["csv"])
     if uploaded_file is None:
@@ -119,6 +148,8 @@ def render_csv_tab(model, db_path=DEFAULT_DB_PATH):
         st.dataframe(severity_rows, use_container_width=True, hide_index=True)
 
     st.subheader("Classification Results")
+    if model is not None:
+        st.caption(MODEL_TRUST_NOTE)
     if total_rows > MAX_DISPLAY_ROWS:
         st.info(
             f"Showing the first {MAX_DISPLAY_ROWS} of {total_rows} rows below. "

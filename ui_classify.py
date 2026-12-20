@@ -33,6 +33,12 @@ DEMO_PLACEHOLDER = "— choose —"
 # Rate fields use floats (for sliders); all other form fields use integers.
 RATE_FIELDS = ("serror_rate", "diff_srv_rate")
 
+# Shown once beside ML output so users understand why rules take priority.
+MODEL_TRUST_NOTE = (
+    "The form/CSV supplies 10 of the model's 41 features, so the model sees a "
+    "partial picture. The expert-system rule decides the action."
+)
+
 
 def init_form_state():
     """Initialize all 10 form widget keys in session_state on first load."""
@@ -76,6 +82,7 @@ def _render_classify_result(result):
                 f"**Model says:** {result['model_label']} "
                 f"(confidence {result['confidence']})"
             )
+            st.caption(MODEL_TRUST_NOTE)
             if result["disagreement"] == "Yes — rule decides":
                 st.warning(
                     "Model and rules disagree — the rule above decides the action, "
